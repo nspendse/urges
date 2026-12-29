@@ -29,7 +29,7 @@ button.plain{background:none;border:0;clip-path:none;color:#d14b00;padding:10px}
 body{background-color:#f2f2f0}
 .chip{text-transform:uppercase;font-size:12px}.add{margin-top:10px}.add input{flex:1;min-width:0}.level{font-size:19px}
 input[type=range]{-webkit-appearance:none;background:none;height:44px}
-input[type=range]::-webkit-slider-runnable-track{height:4px;background:#ff5c00}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:linear-gradient(90deg,#ff5c00 calc(14px + (100% - 28px)*var(--p)),#0000001f 0)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-14px;background:#ff5c00;border:1px solid #fff9;box-shadow:6px 6px 0 #1a1c1f}
 .save{background:#1a1c1f;color:#fff;font-size:17px;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}.save:disabled{opacity:.4}
 .swipe{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;background:#fff;border-radius:12px;margin-bottom:8px;scrollbar-width:none}
@@ -41,6 +41,8 @@ button.icon{font-size:20px}button.red{color:#ff3b30}
 .toast{display:flex;justify-content:space-between;align-items:center;background:#1a1c1f;color:#fff;padding:6px 16px}
 dialog{border:0;border-radius:18px;width:280px;text-align:center}dialog div{display:flex;justify-content:space-around}
 body{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='144' height='192'%3E%3Crect x='46' y='46' width='5' height='5' fill='%23ff5c00'/%3E%3C/svg%3E"),linear-gradient(#0000001c 1px,#0000 1px),linear-gradient(90deg,#0000001c 1px,#0000 1px);background-size:144px 192px,48px 48px,48px 48px}
+.pill{position:relative;background:#7878801f;border-radius:8px;padding:8px 12px;font:17px -apple-system,system-ui,sans-serif}
+.pill input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}
 </style></head><body><main id="app"></main><div id="undo"></div><nav id="nav"></nav>
 <script>
 const KEY='urges.v1',KINDS={category:'Categories',trigger:'Triggers',sensation:'Physical sensations'};
@@ -103,19 +105,28 @@ function tags(kind,key){
   return [row,form[key+'Adding']&&el('div',{className:'row add'},el('input',{type:'text',placeholder:'Custom tag',value:form[key+'Draft']||'',oninput:e=>form[key+'Draft']=e.target.value}),btn('Add',()=>{addTag(key);render()},'plain'))]
 }
 const category=()=>(form.usingOther?form.other:form.category).trim();
+function whenPills(){
+  const v=form.when||local(new Date()),d=new Date(v);
+  const pill=(type,text,value,join)=>el('label',{className:'pill'},text,el('input',{type,value,ariaLabel:type,onchange:e=>{if(e.target.value){form.when=join(e.target.value);render()}}}));
+  return el('div',{className:'row'},
+    pill('date',d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}),v.slice(0,10),x=>x+v.slice(10)),
+    pill('time',d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),v.slice(11),x=>v.slice(0,11)+x))
+}
 function logView(){
   const level=()=>form.intensity+' / 10 '+(form.intensity<4?'MILD':form.intensity<8?'STRONG':'INTENSE');
   const read=el('div',{className:'level'},level());
+  const fill=e=>e.style.setProperty('--p',(form.intensity-1)/9);
+  const slider=el('input',{type:'range',min:1,max:10,value:form.intensity,oninput:e=>{form.intensity=+e.target.value;read.textContent=level();fill(e.target)}});fill(slider);
   const hint=el('p',{hidden:!!category()},'Pick a category to save.');
   const go_=btn(editing?'SAVE CHANGES':'SAVE LOG',save,'save');go_.disabled=!category();
   return [head(editing?'EDIT ENTRY':'LOG AN URGE',editing&&btn('Cancel',()=>{editing=null;form=blank();go('history')},'plain')),
     h('Category'),el('div',{className:'row'},chips('category',form.usingOther?[]:[form.category],n=>{form.category=n;form.usingOther=false;render()}),
       btn('Other',()=>{form.usingOther=true;render()},'chip'+(form.usingOther?' on':''))),
     form.usingOther&&el('input',{type:'text',className:'full add',placeholder:'Type a category',value:form.other,oninput:e=>{form.other=e.target.value;go_.disabled=!category();hint.hidden=!!category()}}),
-    h('Intensity'),read,el('input',{type:'range',min:1,max:10,value:form.intensity,oninput:e=>{form.intensity=+e.target.value;read.textContent=level()}}),
+    h('Intensity'),read,slider,
     h('Triggers'),tags('trigger','triggers'),h('Physical sensations'),tags('sensation','physicalSensations'),
     h('Outcome'),el('div',{className:'row'},['surfed','slipped'].map(o=>btn(o.toUpperCase(),()=>{form.outcome=o;render()},'out'+(form.outcome===o?' on':'')))),
-    h('Date & time'),el('input',{type:'datetime-local',value:form.when||local(new Date()),onchange:e=>form.when=e.target.value}),
+    h('Date & time'),whenPills(),
     h('Notes (optional)'),el('textarea',{rows:2,placeholder:'Context',value:form.notes,oninput:e=>form.notes=e.target.value}),
     go_,hint]
 }
