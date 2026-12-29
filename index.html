@@ -91,6 +91,22 @@ body,h2,.chip,.out,.line b,.save{font-weight:500}
 .item{position:relative;border:0;min-height:51px}.item::after{content:'';position:absolute;left:16px;right:16px;bottom:0;height:1px;background:#0000001a}.item:last-child::after{display:none}
 .item button.plain{color:#ff5c00}
 [data-tab=settings] #app{margin-top:-6px;padding-top:4px}
+.toast,.bar{clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+#undo{left:16px;right:16px;bottom:calc(max(21px,env(safe-area-inset-bottom) - 13px) + 74px);z-index:5}
+.toast{min-height:52px;font:600 12px ui-monospace,Menlo,monospace}.toast button.plain{color:#fff;font-size:15px;font-weight:600;padding:12px 0}
+.card.empty{border:0;border-radius:26px;padding:14px 16px;margin-top:20px;font:17px -apple-system,system-ui,sans-serif}
+/* audit: sizes, weights, spacing and shapes from the SwiftUI source */
+body{padding-left:20px;padding-right:20px;font-weight:600}.head{margin-left:-20px;margin-right:-20px}
+[data-tab=settings] #app{margin-left:-20px;margin-right:-20px;padding-left:20px;padding-right:20px}
+body::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='144' height='192'%3E%3Crect x='46' y='46' width='5' height='5' fill='%23ff5c00'/%3E%3C/svg%3E"),linear-gradient(#00000017 1px,#0000 1px),linear-gradient(90deg,#00000017 1px,#0000 1px)}
+[data-tab=log] h2{font-size:13px;font-weight:600;margin:24px 0 10px}
+.chip{font-size:12px;font-weight:600;padding:10px 12px;min-height:35px}.row{gap:8px}
+.level{font-size:20px}.out{font-size:15px;font-weight:600;padding:14px 8px}
+.save{font-size:17px;font-weight:600;padding:18px;margin-top:24px}
+textarea,#app input[type=text].full,.add input{font-size:17px;padding:12px;border:1px solid #0000001f;border-radius:0;-webkit-appearance:none}
+.add input{border-radius:6px;padding:7px 8px}
+.line b{font-size:15px;font-weight:600}.badge{font-size:17px}.line small{font-size:11px}
+.swipe .card p:not(.dim) + p{font-size:16px}
 </style></head><body><main id="app"></main><div id="undo"></div><nav id="nav"></nav>
 <script>
 const KEY='urges.v1',KINDS={category:'Categories',trigger:'Triggers',sensation:'Physical sensations'};
@@ -219,7 +235,7 @@ function historyView(){
       tagsText&&el('p',{},tagsText),l.notes&&el('p',{},l.notes)),btn('Delete',()=>remove(l),'del'))]
   });
   return [head('HISTORY',null,btn(svg(ICON.share),async()=>{await ask('Export logs as','CSV','JSON backup')?csv():ask('Save a JSON backup now?','Back up','Cancel').then(v=>v&&backup())},'plain icon'),btn(svg(ICON.gear),()=>{go('settings');const a=document.getElementById('app');a.className='rise';a.onanimationend=()=>a.className=''},'plain icon')),
-    rows.length?rows:el('p',{},'No entries yet. Log an urge to see it here.'),
+    rows.length?rows:el('div',{className:'card empty'},'No entries yet. Log an urge to see it here.'),
     ]
 }
 const at=(i,e)=>(e.dataset.i=i,e);
