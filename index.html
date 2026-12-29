@@ -17,6 +17,30 @@ nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#fff;border-t
 nav button{flex:1;border:0;padding:18px;clip-path:none}
 .bar{background:#ff5c00;padding:12px;margin:8px 0;justify-content:space-between}
 #undo{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 70px)}
+.head{display:flex;justify-content:space-between;align-items:center}
+.group{background:#fff;border-radius:12px;overflow:hidden}
+.item{display:flex;align-items:center;gap:6px;min-height:50px;padding:6px 14px;border-bottom:1px solid #0001}.item:last-child{border:0}
+.item span,.item input[type=text]{flex:1;min-width:0}.item input[type=text]{border:0;padding:8px 0}
+button.plain{background:none;border:0;clip-path:none;color:#d14b00;padding:10px}
+.switch{appearance:none;-webkit-appearance:none;flex:none;width:51px;height:31px;margin:0;border-radius:16px;background:#ddd;position:relative}
+.switch::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .2s}
+.switch:checked{background:#ff5c00}.switch:checked::after{left:22px}
+.head{display:grid;grid-template-columns:1fr auto 1fr;min-height:44px}.head>div:last-child{justify-content:flex-end}.head>div{display:flex}
+body{background-color:#f2f2f0}
+.chip{text-transform:uppercase;font-size:12px}.add{margin-top:10px}.add input{flex:1;min-width:0}.level{font-size:19px}
+input[type=range]{-webkit-appearance:none;background:none;height:44px}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:#ff5c00}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-14px;background:#ff5c00;border:1px solid #fff9;box-shadow:6px 6px 0 #1a1c1f}
+.save{background:#1a1c1f;color:#fff;font-size:17px;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}.save:disabled{opacity:.4}
+.swipe{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;background:#fff;border-radius:12px;margin-bottom:8px;scrollbar-width:none}
+.swipe .card{flex:0 0 100%;border:0;margin:0;scroll-snap-align:start}
+button.del{flex:0 0 84px;background:#ff3b30;color:#fff;border:0;clip-path:none;scroll-snap-align:end}
+.line{display:flex;gap:12px;align-items:center}.line b{flex:1}.line small{border:1px solid;padding:5px}
+.badge{display:grid;place-items:center;width:34px;height:34px;background:#ff5c00;box-shadow:4px 4px 0 #1a1c1f}.dim{color:#777;font-size:12px}
+button.icon{font-size:20px}button.red{color:#ff3b30}
+.toast{display:flex;justify-content:space-between;align-items:center;background:#1a1c1f;color:#fff;padding:6px 16px}
+dialog{border:0;border-radius:18px;width:280px;text-align:center}dialog div{display:flex;justify-content:space-around}
+body{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='144' height='192'%3E%3Crect x='46' y='46' width='5' height='5' fill='%23ff5c00'/%3E%3C/svg%3E"),linear-gradient(#0000001c 1px,#0000 1px),linear-gradient(90deg,#0000001c 1px,#0000 1px);background-size:144px 192px,48px 48px,48px 48px}
 </style></head><body><main id="app"></main><div id="undo"></div><nav id="nav"></nav>
 <script>
 const KEY='urges.v1',KINDS={category:'Categories',trigger:'Triggers',sensation:'Physical sensations'};
@@ -61,74 +85,100 @@ async function restore(file){
 function chips(kind,selected,pick){
   const names=data.chips[kind].filter(c=>c.on).map(c=>c.n);
   selected.forEach(s=>s&&!names.includes(s)&&names.push(s));
-  return names.map(n=>btn(n,()=>pick(n),selected.includes(n)?'on':''))
+  return names.map(n=>btn(n,()=>pick(n),'chip'+(selected.includes(n)?' on':'')))
 }
-const toggle=(list,n)=>{const i=list.indexOf(n);i<0?list.push(n):list.splice(i,1);render()};
+const h=t=>el('h2',{},t),go=t=>{tab=t;render();scrollTo(0,0)};
+const head=(title,left,...right)=>el('div',{className:'head'},el('div',{},left),el('b',{},title),el('div',{},right));
+function ask(text,yes,no){return new Promise(done=>{
+  const d=el('dialog',{},el('p',{},text),el('div',{},btn(no,()=>end(false),'plain'),btn(yes,()=>end(true),'plain'+(yes==='Delete'?' red':''))));
+  const end=v=>{d.close();d.remove();done(v)};d.oncancel=()=>end(false);document.body.append(d);d.showModal()})}
+function addTag(key){
+  const t=(form[key+'Draft']||'').trim();
+  if(t&&!form[key].includes(t))form[key].push(t);
+  form[key+'Draft']='';form[key+'Adding']=false
+}
 function tags(kind,key){
-  const add=()=>{const n=prompt('Custom tag');if(n&&n.trim()&&!form[key].includes(n.trim()))form[key].push(n.trim());render()};
-  return el('div',{className:'row'},chips(kind,form[key],n=>toggle(form[key],n)),btn('+ Other',add))
+  const row=el('div',{className:'row'},chips(kind,form[key],n=>{const i=form[key].indexOf(n);i<0?form[key].push(n):form[key].splice(i,1);render()}),
+    btn('+ Other',()=>{form[key+'Adding']=!form[key+'Adding'];render()},'chip'+(form[key+'Adding']?' on':'')));
+  return [row,form[key+'Adding']&&el('div',{className:'row add'},el('input',{type:'text',placeholder:'Custom tag',value:form[key+'Draft']||'',oninput:e=>form[key+'Draft']=e.target.value}),btn('Add',()=>{addTag(key);render()},'plain'))]
 }
-const h=t=>el('h2',{},t);
+const category=()=>(form.usingOther?form.other:form.category).trim();
 function logView(){
-  const level=()=>form.intensity+' / 10';
-  const read=h('Intensity '+level());
-  return [h('Category'),
-    el('div',{className:'row'},chips('category',[form.category],n=>{form.category=n;form.other='';render()}),
-      btn('Other',()=>{const n=prompt('Type a category');if(n&&n.trim()){form.category=n.trim();render()}})),
-    read,el('input',{type:'range',min:1,max:10,value:form.intensity,oninput:e=>{form.intensity=+e.target.value;read.textContent='Intensity '+level()}}),
+  const level=()=>form.intensity+' / 10 '+(form.intensity<4?'MILD':form.intensity<8?'STRONG':'INTENSE');
+  const read=el('div',{className:'level'},level());
+  const hint=el('p',{hidden:!!category()},'Pick a category to save.');
+  const go_=btn(editing?'SAVE CHANGES':'SAVE LOG',save,'save');go_.disabled=!category();
+  return [head(editing?'EDIT ENTRY':'LOG AN URGE',editing&&btn('Cancel',()=>{editing=null;form=blank();go('history')},'plain')),
+    h('Category'),el('div',{className:'row'},chips('category',form.usingOther?[]:[form.category],n=>{form.category=n;form.usingOther=false;render()}),
+      btn('Other',()=>{form.usingOther=true;render()},'chip'+(form.usingOther?' on':''))),
+    form.usingOther&&el('input',{type:'text',className:'full add',placeholder:'Type a category',value:form.other,oninput:e=>{form.other=e.target.value;go_.disabled=!category();hint.hidden=!!category()}}),
+    h('Intensity'),read,el('input',{type:'range',min:1,max:10,value:form.intensity,oninput:e=>{form.intensity=+e.target.value;read.textContent=level()}}),
     h('Triggers'),tags('trigger','triggers'),h('Physical sensations'),tags('sensation','physicalSensations'),
     h('Outcome'),el('div',{className:'row'},['surfed','slipped'].map(o=>btn(o.toUpperCase(),()=>{form.outcome=o;render()},'out'+(form.outcome===o?' on':'')))),
     h('Date & time'),el('input',{type:'datetime-local',value:form.when||local(new Date()),onchange:e=>form.when=e.target.value}),
-    h('Notes (optional)'),el('textarea',{rows:3,value:form.notes,oninput:e=>form.notes=e.target.value}),
-    btn(editing?'SAVE CHANGES':'SAVE LOG',save,'save'),
-    editing&&btn('Cancel',()=>{editing=null;form=blank();tab='history';render()},'full')]
+    h('Notes (optional)'),el('textarea',{rows:2,placeholder:'Context',value:form.notes,oninput:e=>form.notes=e.target.value}),
+    go_,hint]
 }
-function save(){
-  if(!form.category)return alert('Pick a category to save.');
-  if(editing&&!confirm('Save changes to this entry?'))return;
-  const {other,when,...rest}=form,old=data.logs.find(l=>l.id===editing);
-  const entry={...rest,id:editing||Date.now().toString(36)+Math.random().toString(36).slice(2),timestamp:when?new Date(when).toISOString():old?old.timestamp:new Date().toISOString()};
+async function save(){
+  if(!category())return;
+  if(editing&&!await ask('Save changes to this entry?','Save','Keep Editing'))return;
+  addTag('triggers');addTag('physicalSensations');
+  const old=data.logs.find(l=>l.id===editing),f=form;
+  const entry={id:editing||Date.now().toString(36)+Math.random().toString(36).slice(2),timestamp:f.when?new Date(f.when).toISOString():old?old.timestamp:new Date().toISOString(),
+    category:category(),intensity:f.intensity,triggers:f.triggers,physicalSensations:f.physicalSensations,outcome:f.outcome,notes:f.notes.trim()};
   const before=data.logs;
   data.logs=editing?before.map(l=>l.id===editing?entry:l):[...before,entry];
   if(!touch()){data.logs=before;return}
-  tab='history';editing=null;form=blank();render();scrollTo(0,0)
+  const was=editing;editing=null;form=blank();go(was?'history':'log')
 }
-function remove(log){
-  if(!confirm('Delete this entry?'))return;
+async function remove(log){
+  if(!await ask('Delete this entry?','Delete','Cancel'))return;
   data.logs=data.logs.filter(l=>l!==log);touch();render();
   clearTimeout(timer);
   const box=document.getElementById('undo');
-  box.replaceChildren(el('div',{className:'row bar'},'Entry deleted',btn('UNDO',()=>{data.logs.push(log);touch();box.replaceChildren();render()})));
+  box.replaceChildren(el('div',{className:'toast'},'ENTRY DELETED',btn('UNDO',()=>{data.logs.push(log);touch();box.replaceChildren();render()},'plain')));
   timer=setTimeout(()=>box.replaceChildren(),5000)
 }
 function historyView(){
   let last='';
+  const md=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+  const title=d=>{const n=new Date(),y=new Date(n);y.setDate(n.getDate()-1);
+    return d.toDateString()===n.toDateString()?'Today - '+md(d):d.toDateString()===y.toDateString()?'Yesterday - '+md(d):md(d)+', '+d.getFullYear()};
   const rows=[...data.logs].sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp)).flatMap(l=>{
-    const d=new Date(l.timestamp),day=d.toDateString(),head=day!==last&&h(day);last=day;
-    return [head,el('div',{className:'card'},el('p',{},`[${l.intensity}] ${l.category} · ${l.outcome.toUpperCase()}`),
-      el('p',{},d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'  '+[...l.triggers,...l.physicalSensations].join(', ')),
-      l.notes&&el('p',{},l.notes),
-      el('div',{className:'row'},btn('Edit',()=>{editing=l.id;form={...blank(),...structuredClone(l),when:local(l.timestamp)};tab='log';render();scrollTo(0,0)}),btn('Delete',()=>remove(l))))]
+    const d=new Date(l.timestamp),day=d.toDateString(),top=day!==last&&h(title(d));last=day;
+    const edit=()=>{editing=l.id;form={...blank(),...structuredClone(l),when:local(l.timestamp)};go('log')};
+    const tagsText=[...l.triggers,...l.physicalSensations].join(', ');
+    return [top,el('div',{className:'swipe'},el('div',{className:'card',onclick:edit},
+      el('div',{className:'line'},el('span',{className:'badge'},String(l.intensity)),el('b',{},l.category.toUpperCase()),el('small',{},l.outcome.toUpperCase())),
+      el('p',{className:'dim'},d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})),
+      tagsText&&el('p',{},tagsText),l.notes&&el('p',{},l.notes)),btn('Delete',()=>remove(l),'del'))]
   });
   const pick=el('input',{type:'file',accept:'.json,application/json',hidden:true,onchange:e=>e.target.files[0]&&restore(e.target.files[0])});
-  return [h('History'),el('div',{className:'row'},btn('Back up (JSON)',backup),btn('Export CSV',csv),btn('Import',()=>pick.click()),pick),
-    rows.length?rows:el('p',{},'No entries yet.')]
+  return [head('HISTORY',null,btn('⇪',async()=>{await ask('Export logs as','CSV','JSON backup')?csv():ask('Save a JSON backup now?','Back up','Cancel').then(v=>v&&backup())},'plain icon'),btn('⚙︎',()=>go('settings'),'plain icon')),
+    rows.length?rows:el('p',{},'No entries yet. Log an urge to see it here.'),
+    btn('Import backup',()=>pick.click(),'plain'),pick]
 }
 function settingsView(){
-  return Object.entries(KINDS).flatMap(([k,title])=>{
+  const change=()=>{store();render()};
+  const groups=Object.entries(KINDS).flatMap(([k,title])=>{
     const list=data.chips[k];
-    return [h(title),list.map((c,i)=>el('div',{className:'row card'},
-      btn(c.on?'On':'Off',()=>{c.on=!c.on;store();render()},c.on?'on':''),c.n,
-      i>0&&btn('↑',()=>{[list[i-1],list[i]]=[list[i],list[i-1]];store();render()}),
-      c.custom&&btn('Remove',()=>{list.splice(i,1);store();render()}))),
-      btn('+ Add',()=>{const n=(prompt('New default')||'').trim();if(n&&!list.some(c=>c.n===n)){list.push({n,on:true,custom:true});store();render()}})]
-  })
+    const field=el('input',{type:'text',placeholder:'New default'});
+    const add=()=>{const n=field.value.trim();if(n&&!list.some(c=>c.n.toLowerCase()===n.toLowerCase())){list.push({n,on:true,custom:true});change()}};
+    field.onkeydown=e=>e.key==='Enter'&&add();
+    return [h(title),el('div',{className:'group'},
+      list.map((c,i)=>el('div',{className:'item'},el('span',{},c.n),
+        c.custom&&btn('Remove',()=>{list.splice(i,1);change()},'plain'),
+        i>0&&btn('↑',()=>{[list[i-1],list[i]]=[list[i],list[i-1]];change()},'plain'),
+        el('input',{type:'checkbox',className:'switch',checked:c.on,ariaLabel:c.n,onchange:e=>{c.on=e.target.checked;change()}}))),
+      el('div',{className:'item'},field,btn('Add',add,'plain')))]
+  });
+  return [head('SETTINGS',null,btn('Done',()=>go('history'),'plain')),groups,h('Data'),el('div',{className:'group'},el('div',{className:'item'},el('span',{},'Export all logs'),btn('CSV',csv,'plain'),btn('JSON',backup,'plain')))]
 }
 function render(){
   const view={log:logView,history:historyView,settings:settingsView}[tab];
   document.getElementById('app').replaceChildren(...[
     due()&&el('div',{className:'row bar'},'Today’s backup is due',btn('Back up now',backup)),view()].flat(2).filter(Boolean));
-  document.getElementById('nav').replaceChildren(...['log','history','settings'].map(t=>btn(t.toUpperCase(),()=>{tab=t;render();scrollTo(0,0)},tab===t?'on':'')))
+  document.getElementById('nav').replaceChildren(...['log','history'].map(t=>btn(t==='log'?'＋ LOG AN URGE':'☰ HISTORY',()=>{tab=t;render();scrollTo(0,0)},tab===t||(t==='history'&&tab==='settings')?'on':'')))
 }
 render();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
