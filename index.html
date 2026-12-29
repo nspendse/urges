@@ -1,0 +1,137 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Urges">
+<title>Urges</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font:600 14px ui-monospace,Menlo,monospace;color:#1a1c1f;background:#f2f2f0 linear-gradient(#0000001c 1px,#0000 1px) 0 0/48px 48px;padding:calc(env(safe-area-inset-top) + 8px) 18px calc(env(safe-area-inset-bottom) + 90px)}
+body{background-image:linear-gradient(#0000001c 1px,#0000 1px),linear-gradient(90deg,#0000001c 1px,#0000 1px);background-size:48px 48px}
+h2{font-size:13px;margin:22px 0 8px;text-transform:uppercase}button,input,textarea{font:inherit;color:inherit}
+button{background:#fff;border:1px solid #0002;padding:10px 12px;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.on{background:#1a1c1f;color:#fff}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input:not([type]),input[type=text],input[type=datetime-local],textarea{font-size:16px;padding:10px;border:1px solid #0002;background:#fff;max-width:100%}
+textarea,.full{width:100%}input[type=range]{width:100%;accent-color:#ff5c00}
+.out{flex:1;border:2px solid #ff5c00;padding:14px}.out.on{background:#ff5c00;color:#1a1c1f}
+.save{width:100%;background:#1a1c1f;color:#fff;padding:18px;margin-top:24px}
+.card{background:#fff;border:1px solid #0002;padding:12px;margin-bottom:8px;overflow-wrap:anywhere}.card p{margin:6px 0}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:1px solid #0002;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;padding:18px;clip-path:none}
+.bar{background:#ff5c00;padding:12px;margin:8px 0;justify-content:space-between}
+#undo{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 70px)}
+</style></head><body><main id="app"></main><div id="undo"></div><nav id="nav"></nav>
+<script>
+const KEY='urges.v1',KINDS={category:'Categories',trigger:'Triggers',sensation:'Physical sensations'};
+const DEF={category:['Sugar / Snacks','Social Media','Shopping','Smoking / Vaping','Procrastination'],trigger:['Stress','Boredom','Tired','Anxious','Social Cue','After Meals','Evening Routine'],sensation:['Restless','Tight Chest','Tense Jaw','Racing Heart','Stomach Knot','Heavy / Sluggish']};
+const fresh=()=>({logs:[],changed:0,backed:0,day:'',chips:Object.fromEntries(Object.entries(DEF).map(([k,v])=>[k,v.map(n=>({n,on:true}))]))});
+let data=fresh(),broken=false,tab='log',form,editing=null,timer;
+try{const raw=localStorage.getItem(KEY);if(raw)data=JSON.parse(raw)}catch(e){broken=true}
+function store(){if(broken){alert('Saved data could not be read, so nothing is being overwritten.');return false}try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){alert('Could not save. Check your storage.');return false}}
+const touch=()=>{data.changed=Date.now();return store()};
+function el(tag,props,...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids.flat().filter(x=>x!=null&&x!==false));return e}
+const btn=(text,fn,cls='')=>el('button',{type:'button',className:cls,onclick:fn},text);
+const local=iso=>{const d=new Date(iso);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
+const blank=()=>({category:'',other:'',intensity:5,triggers:[],physicalSensations:[],outcome:'surfed',when:'',notes:''});
+form=blank();
+
+function due(){return data.logs.length&&data.changed>data.backed&&data.day!==new Date().toDateString()}
+async function send(name,text,type){
+  const file=new File([text],name,{type});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return true}catch(e){return false}}
+  const a=el('a',{href:URL.createObjectURL(file),download:name});document.body.append(a);a.click();a.remove();
+  return confirm('Did the backup file save?')
+}
+async function backup(){
+  const stamp=data.changed;
+  if(await send(`urge-backup-${local(new Date()).slice(0,10)}.json`,JSON.stringify(data.logs),'application/json')){data.backed=stamp;data.day=new Date().toDateString();store();render()}
+}
+function csv(){
+  const cols=['id','timestamp','category','intensity','triggers','physicalSensations','outcome','notes'];
+  const q=v=>'"'+String(Array.isArray(v)?v.join('; '):v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
+  send('urge-logs.csv',[cols.join(','),...data.logs.map(l=>cols.map(c=>q(l[c])).join(','))].join('\n'),'text/csv')
+}
+async function restore(file){
+  try{
+    const list=JSON.parse(await file.text());
+    const ok=l=>l&&l.id&&!isNaN(Date.parse(l.timestamp))&&typeof l.category==='string'&&Array.isArray(l.triggers)&&Array.isArray(l.physicalSensations);
+    if(!Array.isArray(list)||!list.every(ok))throw 0;
+    const have=new Set(data.logs.map(l=>l.id)),add=list.filter(l=>!have.has(l.id));
+    data.logs.push(...add);touch();render();alert(add.length+' entries imported.')
+  }catch(e){alert('That file is not an urge backup.')}
+}
+
+function chips(kind,selected,pick){
+  const names=data.chips[kind].filter(c=>c.on).map(c=>c.n);
+  selected.forEach(s=>s&&!names.includes(s)&&names.push(s));
+  return names.map(n=>btn(n,()=>pick(n),selected.includes(n)?'on':''))
+}
+const toggle=(list,n)=>{const i=list.indexOf(n);i<0?list.push(n):list.splice(i,1);render()};
+function tags(kind,key){
+  const add=()=>{const n=prompt('Custom tag');if(n&&n.trim()&&!form[key].includes(n.trim()))form[key].push(n.trim());render()};
+  return el('div',{className:'row'},chips(kind,form[key],n=>toggle(form[key],n)),btn('+ Other',add))
+}
+const h=t=>el('h2',{},t);
+function logView(){
+  const level=()=>form.intensity+' / 10';
+  const read=h('Intensity '+level());
+  return [h('Category'),
+    el('div',{className:'row'},chips('category',[form.category],n=>{form.category=n;form.other='';render()}),
+      btn('Other',()=>{const n=prompt('Type a category');if(n&&n.trim()){form.category=n.trim();render()}})),
+    read,el('input',{type:'range',min:1,max:10,value:form.intensity,oninput:e=>{form.intensity=+e.target.value;read.textContent='Intensity '+level()}}),
+    h('Triggers'),tags('trigger','triggers'),h('Physical sensations'),tags('sensation','physicalSensations'),
+    h('Outcome'),el('div',{className:'row'},['surfed','slipped'].map(o=>btn(o.toUpperCase(),()=>{form.outcome=o;render()},'out'+(form.outcome===o?' on':'')))),
+    h('Date & time'),el('input',{type:'datetime-local',value:form.when||local(new Date()),onchange:e=>form.when=e.target.value}),
+    h('Notes (optional)'),el('textarea',{rows:3,value:form.notes,oninput:e=>form.notes=e.target.value}),
+    btn(editing?'SAVE CHANGES':'SAVE LOG',save,'save'),
+    editing&&btn('Cancel',()=>{editing=null;form=blank();tab='history';render()},'full')]
+}
+function save(){
+  if(!form.category)return alert('Pick a category to save.');
+  if(editing&&!confirm('Save changes to this entry?'))return;
+  const {other,when,...rest}=form,old=data.logs.find(l=>l.id===editing);
+  const entry={...rest,id:editing||Date.now().toString(36)+Math.random().toString(36).slice(2),timestamp:when?new Date(when).toISOString():old?old.timestamp:new Date().toISOString()};
+  const before=data.logs;
+  data.logs=editing?before.map(l=>l.id===editing?entry:l):[...before,entry];
+  if(!touch()){data.logs=before;return}
+  tab='history';editing=null;form=blank();render();scrollTo(0,0)
+}
+function remove(log){
+  if(!confirm('Delete this entry?'))return;
+  data.logs=data.logs.filter(l=>l!==log);touch();render();
+  clearTimeout(timer);
+  const box=document.getElementById('undo');
+  box.replaceChildren(el('div',{className:'row bar'},'Entry deleted',btn('UNDO',()=>{data.logs.push(log);touch();box.replaceChildren();render()})));
+  timer=setTimeout(()=>box.replaceChildren(),5000)
+}
+function historyView(){
+  let last='';
+  const rows=[...data.logs].sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp)).flatMap(l=>{
+    const d=new Date(l.timestamp),day=d.toDateString(),head=day!==last&&h(day);last=day;
+    return [head,el('div',{className:'card'},el('p',{},`[${l.intensity}] ${l.category} · ${l.outcome.toUpperCase()}`),
+      el('p',{},d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'  '+[...l.triggers,...l.physicalSensations].join(', ')),
+      l.notes&&el('p',{},l.notes),
+      el('div',{className:'row'},btn('Edit',()=>{editing=l.id;form={...blank(),...structuredClone(l),when:local(l.timestamp)};tab='log';render();scrollTo(0,0)}),btn('Delete',()=>remove(l))))]
+  });
+  const pick=el('input',{type:'file',accept:'.json,application/json',hidden:true,onchange:e=>e.target.files[0]&&restore(e.target.files[0])});
+  return [h('History'),el('div',{className:'row'},btn('Back up (JSON)',backup),btn('Export CSV',csv),btn('Import',()=>pick.click()),pick),
+    rows.length?rows:el('p',{},'No entries yet.')]
+}
+function settingsView(){
+  return Object.entries(KINDS).flatMap(([k,title])=>{
+    const list=data.chips[k];
+    return [h(title),list.map((c,i)=>el('div',{className:'row card'},
+      btn(c.on?'On':'Off',()=>{c.on=!c.on;store();render()},c.on?'on':''),c.n,
+      i>0&&btn('↑',()=>{[list[i-1],list[i]]=[list[i],list[i-1]];store();render()}),
+      c.custom&&btn('Remove',()=>{list.splice(i,1);store();render()}))),
+      btn('+ Add',()=>{const n=(prompt('New default')||'').trim();if(n&&!list.some(c=>c.n===n)){list.push({n,on:true,custom:true});store();render()}})]
+  })
+}
+function render(){
+  const view={log:logView,history:historyView,settings:settingsView}[tab];
+  document.getElementById('app').replaceChildren(...[
+    due()&&el('div',{className:'row bar'},'Today’s backup is due',btn('Back up now',backup)),view()].flat(2).filter(Boolean));
+  document.getElementById('nav').replaceChildren(...['log','history','settings'].map(t=>btn(t.toUpperCase(),()=>{tab=t;render();scrollTo(0,0)},tab===t?'on':'')))
+}
+render();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+navigator.storage?.persist?.();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
