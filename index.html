@@ -137,7 +137,7 @@ async function send(name,text,type){
 }
 async function backup(){
   const stamp=data.changed;
-  if(await send(`urge-backup-${local(new Date()).slice(0,10)}.json`,JSON.stringify(data.logs),'application/json')){data.backed=stamp;data.day=new Date().toDateString();store();render()}
+  if(await send('urge-backup.json',JSON.stringify(data.logs),'application/json')){data.backed=stamp;data.day=new Date().toDateString();store();render()}
 }
 function csv(){
   const cols=['id','timestamp','category','intensity','triggers','physicalSensations','outcome','notes'];
