@@ -110,14 +110,15 @@ textarea,#app input[type=text].full,.add input{font-size:17px;padding:12px;borde
 </style></head><body><main id="app"></main><div id="undo"></div><nav id="nav"></nav>
 <script>
 const KEY='urges.v1',KINDS={category:'Categories',trigger:'Triggers',sensation:'Physical sensations'};
-const DEF={category:['Sugar / Snacks','Adult','Social Media','Procrastination'],trigger:['Boredom','Stress','Anxious','Tired','Desire','Novelty','Witching Hours','TV'],sensation:['Restless','Tight Chest','Tense Jaw','Racing Heart','Stomach Knot','Heavy / Sluggish']};
-const fresh=()=>({ver:2,logs:[],changed:0,backed:0,day:'',chips:Object.fromEntries(Object.entries(DEF).map(([k,v])=>[k,v.map(n=>({n,on:true}))]))});
+const DEF={category:['Sugar / Snacks','Social Media','Procrastination'],trigger:['Boredom','Stress'],sensation:['Restless','Tight Chest','Tense Jaw','Racing Heart','Stomach Knot','Heavy / Sluggish']};
+const fresh=()=>({ver:3,logs:[],changed:0,backed:0,day:'',chips:Object.fromEntries(Object.entries(DEF).map(([k,v])=>[k,v.map(n=>({n,on:true}))]))});
 let data=fresh(),broken=false,tab='log',form,editing=null,timer;
 try{const raw=localStorage.getItem(KEY);if(raw)data=JSON.parse(raw)}catch(e){broken=true}
-// one-time switch to the new default lists; custom chips and logs are kept
-if(!broken&&data.ver!==2){
-  for(const k of ['category','trigger'])data.chips[k]=[...DEF[k].map(n=>({n,on:true})),...data.chips[k].filter(c=>c.custom&&!DEF[k].includes(c.n))];
-  data.ver=2;try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}
+// one-time update: drop retired categories; other old chips become removable custom ones
+if(!broken&&data.ver!==3){
+  data.chips.category=data.chips.category.filter(c=>c.custom||DEF.category.includes(c.n));
+  for(const c of data.chips.trigger)if(!DEF.trigger.includes(c.n))c.custom=true;
+  data.ver=3;try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}
 }
 function store(){if(broken){alert('Saved data could not be read, so nothing is being overwritten.');return false}try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){alert('Could not save. Check your storage.');return false}}
 const touch=()=>{data.changed=Date.now();return store()};
@@ -264,7 +265,7 @@ function settingsView(){
     const list=data.chips[k];
     const field=el('input',{type:'text',placeholder:'New default'});
     const add=()=>{const n=field.value.trim();if(n&&!list.some(c=>c.n.toLowerCase()===n.toLowerCase())){list.push({n,on:true,custom:true});change()}};
-    field.onkeydown=e=>e.key==='Enter'&&add();
+    field.onkeydown=e=>{if(e.key==='Enter')add()};
     return [h(title),el('div',{className:'group'},
       list.map((c,i)=>at(i,el('div',{className:'item'},el('span',{},c.n),
         c.custom&&btn('Remove',()=>{list.splice(i,1);change()},'plain'),
